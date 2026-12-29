@@ -20,7 +20,16 @@ predictive-maintenance-ml/
 ## Progress
 - [x] Project scaffolding & Git setup
 - [x] Milestone 1: Problem Framing, Dataset Audit & Leakage-Free Split
-- [ ] Milestone 2: EDA & Physics-Inspired Feature Engineering
+- [x] Milestone 2: EDA & Physics-Inspired Feature Engineering
+
+## Key EDA Findings (Train Set Only)
+- **Heavy Class Imbalance:** Only `3.39%` machine failures (`96.61%` healthy) → Accuracy is misleading; evaluate with **PR-AUC, F1, Precision/Recall, and Business Cost**.
+- **Product Quality Signal (`Type`):** Low-quality parts (`L`: `4.08%`) fail **2x more often** than High-quality parts (`H`: `2.03%`).
+- **Physics Features Beat Individual Sensors:**
+  - `Temp_diff` (`-0.111`) beats both raw temperatures (`+0.086`, `+0.041`).
+  - `Overstrain = Tool wear × Torque` (`+0.186`) nearly **2x** raw `Tool wear` (`+0.099`).
+  - `Power = Torque × ω` (`+0.176`) over **4x** raw `Rotational speed` (`-0.040`).
+- **Multicollinearity Detected:** `Torque` vs `RPM` = `-0.874`, `Air temp` vs `Process temp` = `+0.876` → requires scaling & regularization for linear/SVM models.
 - [ ] Milestone 3: Preprocessing Pipeline & Dummy/Linear Baseline
 - [ ] Milestone 4: Model Showdown (Logistic, SVM, Decision Tree, RF, Gradient Boosting)
 - [ ] Milestone 5: Hyperparameter Tuning, Cost-Sensitive Thresholding & Error Analysis
