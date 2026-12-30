@@ -30,7 +30,18 @@ predictive-maintenance-ml/
   - `Overstrain = Tool wear × Torque` (`+0.186`) nearly **2x** raw `Tool wear` (`+0.099`).
   - `Power = Torque × ω` (`+0.176`) over **4x** raw `Rotational speed` (`-0.040`).
 - **Multicollinearity Detected:** `Torque` vs `RPM` = `-0.874`, `Air temp` vs `Process temp` = `+0.876` → requires scaling & regularization for linear/SVM models.
-- [ ] Milestone 3: Preprocessing Pipeline & Dummy/Linear Baseline
+
+## Milestone 3: Baseline CV Results (5-Fold Stratified, Train Set Only)
+Adding the 3 physics features (`Temp_diff`, `Power`, `Overstrain`) inside a leakage-free `Pipeline` boosted Logistic Regression F1 from `0.3119` → `0.3784`:
+
+| Model | Precision | Recall | F1 | ROC-AUC | PR-AUC |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Dummy Classifier (`most_frequent`) | 0.0000 | 0.0000 | 0.0000 | 0.5000 | 0.0339 |
+| Logistic Regression (default) | 0.7743 | 0.2510 | 0.3784 | 0.9141 | **0.5005** |
+| Logistic Regression (`class_weight="balanced"`) | 0.1618 | **0.8415** | 0.2713 | 0.9233 | 0.4586 |
+
+*Key Takeaway:* Even with physics features, linear models cap out at `PR-AUC ≈ 0.50` because failure rules (e.g., power extremes, combined thermal+speed thresholds) are **non-linear** → motivates SVM & Tree Ensembles in Milestone 4.
+- [x] Milestone 3: Preprocessing Pipeline & Dummy/Linear Baseline
 - [ ] Milestone 4: Model Showdown (Logistic, SVM, Decision Tree, RF, Gradient Boosting)
 - [ ] Milestone 5: Hyperparameter Tuning, Cost-Sensitive Thresholding & Error Analysis
 - [ ] Milestone 6: Failure-Mode Multiclass/Multilabel Extension & Interactive Demo App
