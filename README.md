@@ -25,6 +25,10 @@ Raw Sensor Telemetry (6 features: Type, Air Temp, Process Temp, RPM, Torque, Too
 ## Project Structure
 ```text
 predictive-maintenance-ml/
+├── assets/
+│   ├── 01_eda_breakdowns_correlation.png
+│   ├── 02_model_showdown.png
+│   └── 03_best_model_evaluation.png
 ├── data/raw/ai4i2020.csv           # UCI AI4I 2020 dataset (10,000 rows)
 ├── src/
 │   ├── step1_audit.py              # Dataset audit, leakage removal & stratified split
@@ -33,6 +37,7 @@ predictive-maintenance-ml/
 │   ├── step4_model_showdown.py     # Ch 4-7 model showdown (5-fold Stratified CV)
 │   ├── step5_tune_and_evaluate.py  # Tuning, cost threshold, test eval & error analysis
 │   ├── step6_failure_diagnosis.py  # Stage-2 multilabel failure-mode classifier
+│   ├── generate_plots.py           # Reproducible README visualization generator
 │   └── predict.py                  # Interactive two-stage inference CLI
 ├── models/model_metadata.json      # Tuned hyperparameters, thresholds & metrics
 ├── requirements.txt
@@ -50,7 +55,13 @@ predictive-maintenance-ml/
 
 ---
 
+## EDA: Failure Breakdown & Feature Correlation (Train Set Only)
+![Failure Breakdown and Feature Correlation](assets/01_eda_breakdowns_correlation.png)
+
+---
+
 ## Stage 1: Model Progression (5-Fold Stratified CV on Train Set)
+![Model Showdown Progression](assets/02_model_showdown.png)
 
 | Rank | Model | Precision | Recall | F1 | ROC-AUC | **PR-AUC** |
 | :-: | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -66,6 +77,8 @@ predictive-maintenance-ml/
 ---
 
 ## Final Held-Out Test Evaluation & Business Impact (`2,000` Unseen Rows)
+![Winning Model Evaluation Dashboard](assets/03_best_model_evaluation.png)
+
 - **Generalization:** `CV PR-AUC = 0.9090` → **`Test PR-AUC = 0.9036`** (`Test ROC-AUC = 0.9679`).
 - **Cost Assumptions:** False Positive inspection = `$200`, False Negative unplanned breakdown = `$5,000`.
 
