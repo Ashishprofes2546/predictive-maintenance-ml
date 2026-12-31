@@ -1,0 +1,52 @@
+{
+  "model": "GradientBoostingClassifier",
+  "best_params": {
+    "model__subsample": 0.8,
+    "model__n_estimators": 100,
+    "model__min_samples_leaf": 10,
+    "model__max_depth": 4,
+    "model__learning_rate": 0.03
+  },
+  "cv_pr_auc": 0.909,
+  "test_pr_auc": 0.9036,
+  "test_roc_auc": 0.9679,
+  "best_f1_threshold": 0.451,
+  "best_cost_threshold": 0.03,
+  "cost_assumptions_usd": {
+    "fp_inspection": 200,
+    "fn_breakdown": 5000
+  },
+  "no_ml_test_cost_usd": 340000,
+  "test_operating_points": {
+    "Default": {
+      "threshold": 0.5,
+      "precision": 1.0,
+      "recall": 0.7794,
+      "f1": 0.876,
+      "fp": 0,
+      "fn": 15,
+      "cost_usd": 75000,
+      "saved_usd": 265000
+    },
+    "F1-Optimal": {
+      "threshold": 0.451,
+      "precision": 1.0,
+      "recall": 0.7941,
+      "f1": 0.8852,
+      "fp": 0,
+      "fn": 14,
+      "cost_usd": 70000,
+      "saved_usd": 270000
+    },
+    "Cost-Optimal": {
+      "threshold": 0.03,
+      "precision": 0.3787,
+      "recall": 0.9412,
+      "f1": 0.5401,
+      "fp": 105,
+      "fn": 4,
+      "cost_usd": 41000,
+      "saved_usd": 299000
+    }
+  }
+}
