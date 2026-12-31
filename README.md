@@ -1,23 +1,41 @@
-# Predictive Maintenance: Machine Failure & Failure-Type Prediction
+# Predictive Maintenance: Two-Stage Machine Failure & Root-Cause Diagnosis
 
-End-to-end Classical Machine Learning project built on the **AI4I 2020 Predictive Maintenance Dataset** (UCI ML Repository — 10,000 industrial milling machine telemetry records).
+End-to-end Classical Machine Learning system built on the **AI4I 2020 Predictive Maintenance Dataset** (UCI ML Repository — 10,000 industrial milling machine telemetry records).
 
-## Highlights
-- **Leakage-Free Engineering:** Caught & eliminated target leakage (`TWF/HDF/PWF/OSF/RNF` sub-flags) and wrapped physics feature creation + scaling + encoding inside a single Scikit-Learn `Pipeline` + `ColumnTransformer`.
-- **Physics-Inspired Feature Engineering:** Engineered `Temp_diff`, `Power`, and `Overstrain` — lifting Linear baseline F1 (`0.31 → 0.38`) and enabling **100% recall on Heat (`HDF`), Power (`PWF`), and Overstrain (`OSF`) failures** on the held-out test set.
-- **Business Cost Optimization:** Swept Out-of-Fold probabilities (`X_train` only) to minimize asymmetric factory cost (`FP = $200` inspection vs `FN = $5,000` breakdown), cutting held-out test maintenance cost from **`$340,000` → `$41,000` (87.9% savings)** — saving an extra **`$34,000`** over the default `0.50` threshold without retraining.
+## System Architecture
+```text
+Raw Sensor Telemetry (6 features: Type, Air Temp, Process Temp, RPM, Torque, Tool Wear)
+   │
+   ▼  FunctionTransformer  ──► +3 Physics Features (Temp_diff, Power [W], Overstrain)
+   ▼  ColumnTransformer    ──► StandardScaler (8 numeric) + OneHotEncoder (Type)
+   │
+   ├──► Stage 1: Binary Early Warning (Tuned Gradient Boosting + Cost-Optimal Threshold t = 0.03)
+   │       └─ Minimizes asymmetric factory cost: FP = $200 inspection vs FN = $5,000 breakdown
+   │
+   └──► Stage 2: Root-Cause Diagnosis (MultiOutputClassifier on TWF / HDF / PWF / OSF)
+           └─ Identifies exact failure mode + actionable maintenance recommendation
+```
+
+## Key Engineering Highlights
+- **Zero Data Leakage:** Identified & dropped target-leaking failure sub-flags (`TWF/HDF/PWF/OSF/RNF`) and row IDs (`UDI`, `Product ID`); kept `Type` after EDA proved Low-quality parts (`L`: `4.08%`) fail **2x** more than High-quality parts (`H`: `2.03%`). Wrapped all feature engineering, scaling, and encoding inside a single Scikit-Learn `Pipeline`.
+- **Physics-Inspired Features:** Engineered `Temp_diff`, `Power`, and `Overstrain`, jumping Logistic Regression F1 (`0.31 → 0.38`) and enabling **100% test recall** on Heat (`HDF`), Power (`PWF`), and Overstrain (`OSF`) failures.
+- **Business Cost Optimization:** Swept Out-of-Fold probabilities (`X_train` only) to pick `t = 0.03`, slashing held-out test maintenance costs from **`$340,000` → `$41,000` (87.9% savings)** — saving an extra **`$34,000`** over the default `0.50` threshold without retraining.
+- **Hybrid Safety Guard:** Post-mortem error analysis exposed that `TWF` (Tool Wear Failure) triggers stochastically across `200–240 min`; added a deterministic wear-threshold guard alongside ML probabilities in `src/predict.py`.
 
 ## Project Structure
 ```text
 predictive-maintenance-ml/
-├── data/raw/                       # Raw dataset (ai4i2020.csv)
+├── data/raw/ai4i2020.csv           # UCI AI4I 2020 dataset (10,000 rows)
 ├── src/
 │   ├── step1_audit.py              # Dataset audit, leakage removal & stratified split
 │   ├── step2_eda_features.py       # Train-only EDA & physics feature engineering
 │   ├── step3_baselines.py          # Leakage-free Pipeline & Dummy/Logistic baselines
 │   ├── step4_model_showdown.py     # Ch 4-7 model showdown (5-fold Stratified CV)
-│   └── step5_tune_and_evaluate.py  # Tuning, cost threshold, test eval & error analysis
-├── models/                         # Saved pipeline metadata & serialized artifacts
+│   ├── step5_tune_and_evaluate.py  # Tuning, cost threshold, test eval & error analysis
+│   ├── step6_failure_diagnosis.py  # Stage-2 multilabel failure-mode classifier
+│   └── predict.py                  # Interactive two-stage inference CLI
+├── models/model_metadata.json      # Tuned hyperparameters, thresholds & metrics
+├── requirements.txt
 └── README.md
 ```
 
@@ -28,22 +46,11 @@ predictive-maintenance-ml/
 - [x] Milestone 3: Preprocessing Pipeline & Dummy/Linear Baseline
 - [x] Milestone 4: Model Showdown (Logistic, SVM, Decision Tree, RF, Gradient Boosting)
 - [x] Milestone 5: Hyperparameter Tuning, Cost-Sensitive Thresholding & Error Analysis
-- [ ] Milestone 6: Failure-Mode Multiclass Diagnosis & Interactive Demo App
+- [x] Milestone 6: Failure-Mode Multilabel Diagnosis & Two-Stage Inference CLI
 
 ---
 
-## Key EDA Findings (Train Set Only)
-- **Heavy Class Imbalance:** Only `3.39%` machine failures (`96.61%` healthy) → Accuracy is misleading; evaluated with **PR-AUC, F1, Precision/Recall, and Business Cost**.
-- **Product Quality Signal (`Type`):** Low-quality parts (`L`: `4.08%`) fail **2x more often** than High-quality parts (`H`: `2.03%`).
-- **Physics Features Beat Individual Sensors:**
-  - `Temp_diff` (`-0.111`) beats both raw temperatures (`+0.086`, `+0.041`).
-  - `Overstrain = Tool wear × Torque` (`+0.186`) nearly **2x** raw `Tool wear` (`+0.099`).
-  - `Power = Torque × ω` (`+0.176`) over **4x** raw `Rotational speed` (`-0.040`).
-- **Multicollinearity Detected:** `Torque` vs `RPM` = `-0.874`, `Air temp` vs `Process temp` = `+0.876`.
-
----
-
-## Model Progression (5-Fold Stratified CV on Train Set)
+## Stage 1: Model Progression (5-Fold Stratified CV on Train Set)
 
 | Rank | Model | Precision | Recall | F1 | ROC-AUC | **PR-AUC** |
 | :-: | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -59,8 +66,8 @@ predictive-maintenance-ml/
 ---
 
 ## Final Held-Out Test Evaluation & Business Impact (`2,000` Unseen Rows)
-- **Tuned Gradient Boosting Generalization:** `CV PR-AUC = 0.9090` → **`Test PR-AUC = 0.9036`** (`Test ROC-AUC = 0.9679`) — virtually zero overfitting!
-- **Cost Assumptions:** Inspection (`FP`) = `$200`, Unplanned Breakdown (`FN`) = `$5,000`.
+- **Generalization:** `CV PR-AUC = 0.9090` → **`Test PR-AUC = 0.9036`** (`Test ROC-AUC = 0.9679`).
+- **Cost Assumptions:** False Positive inspection = `$200`, False Negative unplanned breakdown = `$5,000`.
 
 | Strategy | Threshold (`t`) | Precision | Recall | F1 | FP / FN | Total Cost | **Savings vs No-ML** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -69,8 +76,37 @@ predictive-maintenance-ml/
 | OOF F1-Optimal | `0.4510` | **1.0000** | 0.7941 | **0.8852** | `0 / 14` | `$70,000` | `$270,000` (79.4%) |
 | **OOF Cost-Optimal** | **`0.0300`** | 0.3787 | **0.9412** | 0.5401 | `105 / 4` | **`$41,000`** | **`$299,000` (87.9%)** |
 
-### Error Analysis (Post-Mortem on the 4 Remaining False Negatives)
-Inspecting the `4 / 68` missed test failures against ground-truth failure mode flags revealed:
-- **Heat Dissipation (`HDF`), Power (`PWF`), Overstrain (`OSF`):** **`0 missed` (100% caught!)** — validates the engineered physics features.
-- **Tool Wear (`TWF`):** `3 missed` — tool replacement/failure in AI4I 2020 occurs stochastically across a 200–240 min window.
-- **Raw Dataset Label Anomaly:** `1 missed` — known UCI AI4I edge case where `Machine failure = 1` despite all 5 failure mode flags (`TWF..RNF`) being `0`.
+### Error Analysis (4 Remaining False Negatives on Test Set)
+- **`HDF`, `PWF`, `OSF`:** **`0 missed` (100% caught!)**
+- **`TWF`:** `3 missed` (stochastic wear-out across `200–240 min`)
+- **Dataset Label Anomaly:** `1 missed` (`Machine failure = 1` with all 5 failure flags `= 0`)
+
+---
+
+## Stage 2: Multilabel Failure-Mode Diagnosis (Held-Out Test Set)
+*(Excludes `RNF` — pure irreducible random failure noise.)*
+
+| Failure Mode | Precision | Recall | F1 | **Test PR-AUC** | Support |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **PWF** (Power Failure) | **1.00** | **1.00** | **1.00** | **1.0000** | 13 |
+| **OSF** (Overstrain Failure) | **1.00** | **1.00** | **1.00** | **1.0000** | 16 |
+| **HDF** (Heat Dissipation) | 0.93 | 0.97 | **0.95** | **0.9906** | 29 |
+| **TWF** (Tool Wear — stochastic) | 0.00 | 0.00 | 0.00 | 0.0477 | 10 |
+| **Micro Average** | **0.97** | **0.84** | **0.90** | — | 68 |
+
+---
+
+## Quick Start
+```bash
+pip install -r requirements.txt
+
+# 1. Train & evaluate Stage-1 detector (saves models/failure_detector.joblib)
+python src/step5_tune_and_evaluate.py
+
+# 2. Train & evaluate Stage-2 root-cause diagnoser (saves models/failure_diagnoser.joblib)
+python src/step6_failure_diagnosis.py
+
+# 3. Run two-stage inference demo (or pass --interactive for custom sensor inputs)
+python src/predict.py
+python src/predict.py --interactive
+```
